@@ -1,0 +1,35 @@
+name: Sync from Fin-FE
+
+# ApptiveDev/Fin-FE main을 이 브랜치에 merge한다. push되면 Vercel이 다시 배포한다.
+# 이 레포에는 자체 변경을 두지 않는다(이 파일 제외). 충돌이 나면 job이 실패하니 직접 merge한다.
+on:
+  schedule:
+    - cron: "0 * * * *"   # 매시 정각
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Merge Fin-FE main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags https://github.com/ApptiveDev/Fin-FE.git main
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo "이미 최신입니다."
+            exit 0
+          fi
+          git merge --no-edit -m "Merge ApptiveDev/Fin-FE main" FETCH_HEAD
+          git push origin "HEAD:${GITHUB_REF_NAME}"
